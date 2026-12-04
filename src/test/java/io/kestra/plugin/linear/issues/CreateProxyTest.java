@@ -23,6 +23,7 @@ import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
 
 import jakarta.inject.Inject;
+import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -44,7 +45,7 @@ class CreateProxyTest {
     private final List<String> linearAuthorizations = new CopyOnWriteArrayList<>();
 
     @SuperBuilder
-    @lombok.NoArgsConstructor
+    @NoArgsConstructor
     public static class ProxiedCreate extends Create {
         @Override
         protected String apiUrl() {
