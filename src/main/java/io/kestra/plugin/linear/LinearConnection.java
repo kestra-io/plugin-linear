@@ -1,6 +1,7 @@
 package io.kestra.plugin.linear;
 
 import java.io.IOException;
+import java.net.Proxy;
 import java.net.URI;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,15 +45,14 @@ public abstract class LinearConnection extends Task {
 
     @Schema(
         title = "HTTP proxy",
-        description = "Optional proxy used for all calls to the Linear API. Supports `type` (`HTTP` or `SOCKS`, must be set explicitly), `address`, `port`, `username` and `password`. "
-            + "When unset, calls go through the JVM default proxy settings."
+        description = """
+            Optional proxy used for all calls to the Linear API. Supports `type`, `address`, `port`, `username` and `password`. \
+            Only HTTP proxies are supported: set `type: HTTP` explicitly (SOCKS is not supported). \
+            When unset, calls go through the JVM default proxy settings."""
     )
     @PluginProperty(group = "connection")
     private ProxyConfiguration proxy;
 
-    /**
-     * Status code and body of a Linear API call, independent of the underlying HTTP client.
-     */
     public record ApiResponse(int statusCode, String body) {
     }
 
@@ -62,27 +62,28 @@ public abstract class LinearConnection extends Task {
     }
 
     protected ApiResponse makeCall(RunContext runContext, String query) throws IOException, InterruptedException, IllegalVariableEvaluationException, HttpClientException {
-        String authorization = runContext.render(this.token).as(String.class)
+        var rToken = runContext.render(this.token).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("The 'token' property is required"));
 
         if (this.proxy == null) {
-            try (java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient()) {
-                java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+            try (var client = java.net.http.HttpClient.newHttpClient()) {
+                var request = java.net.http.HttpRequest.newBuilder()
                     .uri(URI.create(apiUrl()))
-                    .header("Authorization", authorization)
+                    .header("Authorization", rToken)
                     .header("Content-Type", "application/json")
                     .POST(java.net.http.HttpRequest.BodyPublishers.ofString(query))
                     .build();
 
-                java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+                var response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
                 return new ApiResponse(response.statusCode(), response.body());
             }
         }
 
-        var proxyType = runContext.render(this.proxy.getType()).as(java.net.Proxy.Type.class).orElse(java.net.Proxy.Type.DIRECT);
-        var proxyAddress = runContext.render(this.proxy.getAddress()).as(String.class).orElse(null);
-        if (proxyAddress != null && !proxyAddress.isBlank() && proxyType == java.net.Proxy.Type.DIRECT) {
-            throw new IllegalArgumentException("proxy.type must be HTTP or SOCKS when proxy.address is set");
+        var rProxyType = runContext.render(this.proxy.getType()).as(Proxy.Type.class).orElse(Proxy.Type.DIRECT);
+        var rProxyAddress = runContext.render(this.proxy.getAddress()).as(String.class).orElse(null);
+        // Core hands a ProxySelector to Apache HttpClient 5, which only routes through HTTP proxies: SOCKS would silently go direct.
+        if (rProxyAddress != null && !rProxyAddress.isBlank() && rProxyType != Proxy.Type.HTTP) {
+            throw new IllegalArgumentException("proxy.type must be HTTP when proxy.address is set (SOCKS is not supported)");
         }
 
         // allowFailed so non-2xx statuses reach the caller, matching the JDK client path.
@@ -95,7 +96,7 @@ public abstract class LinearConnection extends Task {
             var request = io.kestra.core.http.HttpRequest.builder()
                 .method("POST")
                 .uri(URI.create(apiUrl()))
-                .addHeader("Authorization", authorization)
+                .addHeader("Authorization", rToken)
                 .body(StringRequestBody.builder().content(query).contentType("application/json").build())
                 .build();
 

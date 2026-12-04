@@ -308,6 +308,9 @@ public class Create extends LinearConnection implements RunnableTask<Create.Outp
         var response = makeCall(runContext, buildFetchQuery(query, pageVariables));
         var body = response.body();
 
+        if (response.statusCode() == 407) {
+            throw new IOException("Proxy authentication failed (HTTP 407): check proxy.username and proxy.password");
+        }
         if (response.statusCode() != 200) {
             throw new IOException("Linear API returned HTTP " + response.statusCode() + ": " + body);
         }

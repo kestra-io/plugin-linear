@@ -1,5 +1,6 @@
 package io.kestra.plugin.linear.issues;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +20,7 @@ import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 
 import jakarta.inject.Inject;
 import lombok.experimental.SuperBuilder;
@@ -52,7 +54,7 @@ class CreateProxyTest {
 
     @BeforeEach
     void startProxy() throws Exception {
-        String expected = "Basic " + Base64.getEncoder().encodeToString((USER + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
+        var expected = "Basic " + Base64.getEncoder().encodeToString((USER + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
         proxyServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         proxyServer.createContext("/", exchange ->
         {
@@ -64,7 +66,7 @@ class CreateProxyTest {
             }
             targets.add(exchange.getRequestURI().toString());
             linearAuthorizations.add(exchange.getRequestHeaders().getFirst("Authorization"));
-            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            var body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             if (body.contains("issueCreate")) {
                 reply(exchange, 200, """
                     {"data":{"issueCreate":{"success":true,"issue":{"id":"i1","identifier":"ENG-1","url":"https://linear.app/x/issue/ENG-1"}}}}""");
@@ -81,8 +83,8 @@ class CreateProxyTest {
         proxyServer.stop(0);
     }
 
-    private static void reply(HttpExchange exchange, int status, String body) throws java.io.IOException {
-        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+    private static void reply(HttpExchange exchange, int status, String body) throws IOException {
+        var bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, bytes.length);
         exchange.getResponseBody().write(bytes);
@@ -91,7 +93,7 @@ class CreateProxyTest {
 
     private ProxiedCreate task(String password, Proxy.Type type) {
         return ProxiedCreate.builder()
-            .id("create")
+            .id(IdUtils.create())
             .type(ProxiedCreate.class.getName())
             .token(Property.ofValue("lin_api_token"))
             .team(Property.ofValue("Eng"))
@@ -126,7 +128,7 @@ class CreateProxyTest {
 
         var e = assertThrows(Exception.class, () -> task.run(runContextFactory.of()));
 
-        assertThat(e.getMessage(), containsString("407"));
+        assertThat(e.getMessage(), is("Proxy authentication failed (HTTP 407): check proxy.username and proxy.password"));
         assertThat(e.getMessage(), not(containsString("wrong-password-value")));
         assertThat(e.getMessage(), not(containsString(PASSWORD)));
         assertThat(targets, empty());
@@ -138,12 +140,21 @@ class CreateProxyTest {
 
         var e = assertThrows(IllegalArgumentException.class, () -> task.run(runContextFactory.of()));
 
-        assertThat(e.getMessage(), containsString("proxy.type must be HTTP or SOCKS"));
+        assertThat(e.getMessage(), containsString("proxy.type must be HTTP when proxy.address is set"));
+    }
+
+    @Test
+    void shouldRejectSocksProxyType() {
+        var task = task(PASSWORD, Proxy.Type.SOCKS);
+
+        var e = assertThrows(IllegalArgumentException.class, () -> task.run(runContextFactory.of()));
+
+        assertThat(e.getMessage(), is("proxy.type must be HTTP when proxy.address is set (SOCKS is not supported)"));
     }
 
     @Test
     void shouldRequireToken() {
-        var task = ProxiedCreate.builder().id("c").type(ProxiedCreate.class.getName()).team(Property.ofValue("Eng")).build();
+        var task = ProxiedCreate.builder().id(IdUtils.create()).type(ProxiedCreate.class.getName()).team(Property.ofValue("Eng")).build();
 
         var e = assertThrows(IllegalArgumentException.class, () -> task.run(runContextFactory.of()));
 

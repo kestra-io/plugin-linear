@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.HttpClientException;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
@@ -40,7 +42,7 @@ class CreatePaginationTest {
 
         @Override
         public ApiResponse makeCall(RunContext context, String query)
-            throws java.io.IOException, InterruptedException, io.kestra.core.exceptions.IllegalVariableEvaluationException, io.kestra.core.http.client.HttpClientException {
+            throws IOException, InterruptedException, IllegalVariableEvaluationException, HttpClientException {
             if (callHandler != null) {
                 return callHandler.apply(query);
             }

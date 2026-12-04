@@ -6,7 +6,7 @@ Create Linear issues from Kestra flows.
 
 Set `token` to your Linear personal API key, including any required prefix (e.g. the value you'd pass as the full `Authorization` header). Store it in a [secret](https://kestra.io/docs/concepts/secret).
 
-Behind a corporate proxy, set the optional `proxy` property (`type: HTTP` or `SOCKS`, `address`, `port`, and optionally `username` and `password`, ideally from a secret). Without it, calls use the JVM default proxy settings.
+Behind a corporate proxy, set the optional `proxy` property (`type: HTTP` — SOCKS is not supported, `address`, `port`, and optionally `username` and `password`, ideally from a secret). Without it, calls use the JVM default proxy settings.
 
 ## Tasks
 
