@@ -1,7 +1,6 @@
 package io.kestra.plugin.linear.issues;
 
 import java.io.IOException;
-import java.net.http.HttpResponse;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -109,6 +108,27 @@ import lombok.experimental.SuperBuilder;
                     type: io.kestra.plugin.core.log.Log
                     message: "Created issue {{ outputs.create_issue.issueIdentifier }} at {{ outputs.create_issue.issueUrl }}"
                 """
+        ),
+        @Example(
+            full = true,
+            title = "Create an issue through an authenticated HTTP proxy.",
+            code = """
+                id: linear_issues_create_proxy
+                namespace: company.team
+
+                tasks:
+                  - id: create_issue
+                    type: io.kestra.plugin.linear.issues.Create
+                    token: "{{ secret('LINEAR_API_TOKEN') }}"
+                    team: MyTeamName
+                    title: "Increased 5xx in Demo Service"
+                    proxy:
+                      type: HTTP
+                      address: proxy.example.com
+                      port: 3128
+                      username: kestra
+                      password: "{{ secret('PROXY_PASSWORD') }}"
+                """
         )
     }
 )
@@ -173,7 +193,7 @@ public class Create extends LinearConnection implements RunnableTask<Create.Outp
             runContext.render(this.priority).as(Integer.class).orElse(null)
         );
 
-        HttpResponse<String> response = makeCall(runContext, query);
+        ApiResponse response = makeCall(runContext, query);
 
         if (response.statusCode() != 200) {
             return Output.builder()

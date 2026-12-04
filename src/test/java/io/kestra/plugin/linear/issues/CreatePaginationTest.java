@@ -1,7 +1,6 @@
 package io.kestra.plugin.linear.issues;
 
 import java.io.IOException;
-import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -9,7 +8,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,6 +16,7 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.plugin.linear.LinearConnection.ApiResponse;
 import io.kestra.plugin.linear.model.Queries;
 
 import jakarta.inject.Inject;
@@ -37,10 +36,11 @@ class CreatePaginationTest {
     @SuperBuilder
     @lombok.NoArgsConstructor
     public static class TestCreate extends Create {
-        private Function<String, HttpResponse<String>> callHandler;
+        private Function<String, ApiResponse> callHandler;
 
         @Override
-        public HttpResponse<String> makeCall(RunContext context, String query) throws io.kestra.core.exceptions.IllegalVariableEvaluationException {
+        public ApiResponse makeCall(RunContext context, String query)
+            throws java.io.IOException, InterruptedException, io.kestra.core.exceptions.IllegalVariableEvaluationException, io.kestra.core.http.client.HttpClientException {
             if (callHandler != null) {
                 return callHandler.apply(query);
             }
@@ -48,12 +48,8 @@ class CreatePaginationTest {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static HttpResponse<String> mockResponse(int statusCode, String body) {
-        HttpResponse<String> response = Mockito.mock(HttpResponse.class);
-        Mockito.when(response.statusCode()).thenReturn(statusCode);
-        Mockito.when(response.body()).thenReturn(body);
-        return response;
+    private static ApiResponse mockResponse(int statusCode, String body) {
+        return new ApiResponse(statusCode, body);
     }
 
     @Test

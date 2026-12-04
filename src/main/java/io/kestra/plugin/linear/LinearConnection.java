@@ -2,14 +2,14 @@ package io.kestra.plugin.linear;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.util.concurrent.CompletableFuture;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.HttpRequest.StringRequestBody;
+import io.kestra.core.http.client.HttpClientException;
+import io.kestra.core.http.client.configurations.HttpConfiguration;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
@@ -42,52 +42,67 @@ public abstract class LinearConnection extends Task {
     @ToString.Exclude
     private Property<String> token;
 
-    protected HttpResponse<String> makeCall(RunContext runContext, String query) throws IllegalVariableEvaluationException {
-        try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(LINEAR_API_URL))
-                .header("Authorization", runContext.render(this.token).as(String.class).orElse(null))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(query))
-                .build();
+    @Schema(
+        title = "HTTP proxy",
+        description = "Optional proxy used for all calls to the Linear API. Supports `type` (`HTTP` or `SOCKS`, must be set explicitly), `address`, `port`, `username` and `password`. "
+            + "When unset, calls go through the JVM default proxy settings."
+    )
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
 
-            return client.send(request, HttpResponse.BodyHandlers.ofString());
-
-            //            RequestBody body = RequestBody.create(query, MEDIA_TYPE);
-            //            Request request = new Request.Builder()
-            //                .url(LINEAR_API_URL)
-            //                .post(body)
-            //                .addHeader("Authorization", runContext.render(this.token))
-            //                .addHeader("Content-Type", "application/json")
-            //                .build();
-            //
-            //            return client.newCall(request);
-        } catch (IOException | InterruptedException e) {
-            throw new RuntimeException(e);
-        }
+    /**
+     * Status code and body of a Linear API call, independent of the underlying HTTP client.
+     */
+    public record ApiResponse(int statusCode, String body) {
     }
 
-    protected CompletableFuture<HttpResponse<String>> makeAsyncCall(RunContext runContext, String query) throws IllegalVariableEvaluationException {
-        try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(LINEAR_API_URL))
-                .header("Authorization", runContext.render(this.token).as(String.class).orElse(null))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(query))
-                .build();
-
-            return client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
-
-            //            RequestBody body = RequestBody.create(query, MEDIA_TYPE);
-            //            Request request = new Request.Builder()
-            //                .url(LINEAR_API_URL)
-            //                .post(body)
-            //                .addHeader("Authorization", runContext.render(this.token))
-            //                .addHeader("Content-Type", "application/json")
-            //                .build();
-            //
-            //            return client.newCall(request);
-        }
+    // Overridable so tests can target a local server.
+    protected String apiUrl() {
+        return LINEAR_API_URL;
     }
 
+    protected ApiResponse makeCall(RunContext runContext, String query) throws IOException, InterruptedException, IllegalVariableEvaluationException, HttpClientException {
+        String authorization = runContext.render(this.token).as(String.class)
+            .orElseThrow(() -> new IllegalArgumentException("The 'token' property is required"));
+
+        if (this.proxy == null) {
+            try (java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient()) {
+                java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl()))
+                    .header("Authorization", authorization)
+                    .header("Content-Type", "application/json")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(query))
+                    .build();
+
+                java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+                return new ApiResponse(response.statusCode(), response.body());
+            } catch (IOException | InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
+        var proxyType = runContext.render(this.proxy.getType()).as(java.net.Proxy.Type.class).orElse(java.net.Proxy.Type.DIRECT);
+        var proxyAddress = runContext.render(this.proxy.getAddress()).as(String.class).orElse(null);
+        if (proxyAddress != null && !proxyAddress.isBlank() && proxyType == java.net.Proxy.Type.DIRECT) {
+            throw new IllegalArgumentException("proxy.type must be HTTP or SOCKS when proxy.address is set");
+        }
+
+        // allowFailed so non-2xx statuses reach the caller, matching the JDK client path.
+        var configuration = HttpConfiguration.builder()
+            .proxy(this.proxy)
+            .allowFailed(Property.ofValue(true))
+            .build();
+
+        try (var client = io.kestra.core.http.client.HttpClient.builder().runContext(runContext).configuration(configuration).build()) {
+            var request = io.kestra.core.http.HttpRequest.builder()
+                .method("POST")
+                .uri(URI.create(apiUrl()))
+                .addHeader("Authorization", authorization)
+                .body(StringRequestBody.builder().content(query).contentType("application/json").build())
+                .build();
+
+            var response = client.request(request, String.class);
+            return new ApiResponse(response.getStatus().getCode(), response.getBody());
+        }
+    }
 }
