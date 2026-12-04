@@ -193,7 +193,7 @@ public class Create extends LinearConnection implements RunnableTask<Create.Outp
             runContext.render(this.priority).as(Integer.class).orElse(null)
         );
 
-        ApiResponse response = makeCall(runContext, query);
+        var response = makeCall(runContext, query);
 
         if (response.statusCode() != 200) {
             return Output.builder()
