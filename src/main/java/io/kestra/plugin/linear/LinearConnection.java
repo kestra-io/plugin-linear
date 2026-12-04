@@ -76,8 +76,6 @@ public abstract class LinearConnection extends Task {
 
                 java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
                 return new ApiResponse(response.statusCode(), response.body());
-            } catch (IOException | InterruptedException e) {
-                throw new RuntimeException(e);
             }
         }
 
