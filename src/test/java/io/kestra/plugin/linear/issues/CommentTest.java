@@ -115,7 +115,7 @@ class CommentTest {
 
         var e = assertThrows(IOException.class, () -> task().run(runContextFactory.of()));
 
-        assertThat(e.getMessage(), is("Linear API returned HTTP 500: internal error"));
+        assertThat(e.getMessage(), is("Linear API returned HTTP 500: internal error. Check the token and that the issue exists"));
     }
 
     @Test

@@ -111,10 +111,10 @@ public class Comment extends LinearConnection implements RunnableTask<Comment.Ou
             throw new IOException("Proxy authentication failed (HTTP 407): check proxy.username and proxy.password");
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("Linear API returned HTTP " + response.statusCode() + ": " + responseBody);
+            throw new IOException("Linear API returned HTTP " + response.statusCode() + ": " + responseBody + ". Check the token and that the issue exists");
         }
         if (responseBody == null || responseBody.isBlank()) {
-            throw new IOException("Linear API returned HTTP " + response.statusCode() + " with an empty body");
+            throw new IOException("Linear API returned HTTP " + response.statusCode() + " with an empty body. Check the token and the issueId, then try again");
         }
 
         var commentResponse = mapper.readValue(responseBody, CommentResponse.class);
@@ -124,7 +124,7 @@ public class Comment extends LinearConnection implements RunnableTask<Comment.Ou
             throw new IOException("Linear API returned errors: " + errors + ". Check the token permissions and the issueId");
         }
         if (!commentResponse.isSuccess()) {
-            throw new IOException("Linear did not create the comment on issue '" + rIssueId + "' (success: false)");
+            throw new IOException("Linear did not create the comment on issue '" + rIssueId + "' (success: false). Check that the token can comment on this issue's team");
         }
 
         if (commentResponse.getCommentId() == null) {
