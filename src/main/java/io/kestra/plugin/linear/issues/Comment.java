@@ -79,7 +79,8 @@ public class Comment extends LinearConnection implements RunnableTask<Comment.Ou
 
     @Schema(
         title = "Issue id",
-        description = "Issue identifier (e.g. `ENG-123`) or issue UUID. Linear accepts both directly."
+        description = """
+            Issue identifier (e.g. `ENG-123`) or issue UUID. Linear accepts both directly."""
     )
     @PluginProperty(group = "destination")
     @NotNull
@@ -87,7 +88,8 @@ public class Comment extends LinearConnection implements RunnableTask<Comment.Ou
 
     @Schema(
         title = "Comment body",
-        description = "Comment text in Markdown."
+        description = """
+            Comment text in Markdown."""
     )
     @PluginProperty(group = "main")
     @NotNull
@@ -132,7 +134,6 @@ public class Comment extends LinearConnection implements RunnableTask<Comment.Ou
         runContext.logger().info("Comment {} created on issue {}: {}", commentResponse.getCommentId(), rIssueId, commentResponse.getCommentUrl());
 
         return Output.builder()
-            .success(true)
             .id(commentResponse.getCommentId())
             .url(commentResponse.getCommentUrl())
             .build();
@@ -152,20 +153,16 @@ public class Comment extends LinearConnection implements RunnableTask<Comment.Ou
     public static class Output implements io.kestra.core.models.tasks.Output {
 
         @Schema(
-            title = "Shows whether the comment was created",
-            description = "True when Linear reports success for the `commentCreate` mutation. The task fails otherwise."
-        )
-        private boolean success;
-
-        @Schema(
             title = "Comment id",
-            description = "UUID of the created comment."
+            description = """
+                UUID of the created comment."""
         )
         private String id;
 
         @Schema(
             title = "Comment URL",
-            description = "Direct link to the created comment in Linear."
+            description = """
+                Direct link to the created comment in Linear."""
         )
         private String url;
     }

@@ -100,7 +100,6 @@ class CommentTest {
 
         var output = task.run(runContextFactory.of());
 
-        assertThat(output.isSuccess(), is(true));
         assertThat(output.getId(), is("c1"));
         assertThat(output.getUrl(), is("https://linear.app/x/issue/ENG-123#comment-c1"));
         assertThat(authorization.get(), is("lin_api_token"));
@@ -208,9 +207,8 @@ class CommentTest {
             .url(fakeUrl)
             .build();
 
-        var output = task.run(runContextFactory.of());
+        task.run(runContextFactory.of());
 
-        assertThat(output.isSuccess(), is(true));
         assertThat(requestBody.get(), containsString("Line 1\\nLine \\\"2\\\""));
     }
 
@@ -242,9 +240,8 @@ class CommentTest {
             .url(fakeUrl)
             .build();
 
-        var output = task.run(runContextFactory.of(Map.of("id", "ENG-9", "execId", "exec-42")));
+        task.run(runContextFactory.of(Map.of("id", "ENG-9", "execId", "exec-42")));
 
-        assertThat(output.isSuccess(), is(true));
         assertThat(requestBody.get(), containsString("\"issueId\":\"ENG-9\""));
         assertThat(requestBody.get(), containsString("\"body\":\"Run exec-42 finished\""));
     }
