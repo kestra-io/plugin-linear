@@ -46,7 +46,7 @@
 ## What
 
 - Provides plugin components under `io.kestra.plugin.linear`.
-- Includes classes such as `LinearConnection`, `Create`, `IssueResponse`, `Queries`.
+- Includes classes such as `LinearConnection`, `Create`, `Comment`, `IssueResponse`, `CommentResponse`, `Queries`.
 
 ## Documentation
 * Full documentation can be found under: [kestra.io/docs](https://kestra.io/docs)
